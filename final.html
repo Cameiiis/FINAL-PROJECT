@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoxPoll — Online Voting System</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3a;
+    --accent: #7c5cfc;
+    --accent2: #fc5c7d;
+    --accent3: #5cf8c8;
+    --text: #e8e8f0;
+    --muted: #6b6b85;
+    --success: #5cf8c8;
+    --danger: #fc5c7d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  /* Noise overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.4;
+  }
+
+  /* ===== LAYOUT ===== */
+  .screen { display: none; min-height: 100vh; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* ===== AUTH SCREEN ===== */
+  #auth-screen {
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, #1a0a3a 0%, var(--bg) 60%);
+    padding: 2rem;
+    animation: fadeIn 0.5s ease;
+  }
+  .auth-brand {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+  .auth-brand h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 3.5rem;
+    font-weight: 800;
+    letter-spacing: -2px;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .auth-brand p {
+    color: var(--muted);
+    font-size: 1rem;
+    margin-top: 0.5rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+  }
+  .auth-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2.5rem;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: 0 0 80px rgba(124,92,252,0.1);
+  }
+  .mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-bottom: 2rem;
+    background: var(--bg);
+    border-radius: 12px;
+    padding: 4px;
+  }
+  .mode-tab {
+    padding: 0.75rem;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.3s;
+    font-weight: 500;
+  }
+  .mode-tab.active {
+    background: var(--accent);
+    color: white;
+  }
+  .form-group { margin-bottom: 1.25rem; }
+  label { font-size: 0.8rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; display: block; margin-bottom: 0.5rem; }
+  input[type="text"], input[type="password"], input[type="email"], textarea, select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.85rem 1.5rem;
+    border: none;
+    border-radius: 10px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+  }
+  .btn-primary { background: var(--accent); color: white; width: 100%; }
+  .btn-primary:hover { background: #6a4ae0; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(124,92,252,0.4); }
+  .btn-danger { background: var(--danger); color: white; }
+  .btn-danger:hover { opacity: 0.9; }
+  .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); }
+  .btn-sm { padding: 0.5rem 1rem; font-size: 0.8rem; }
+  .auth-switch { text-align: center; margin-top: 1.5rem; font-size: 0.85rem; color: var(--muted); }
+  .auth-switch a { color: var(--accent); cursor: pointer; text-decoration: none; }
+  .auth-switch a:hover { text-decoration: underline; }
+  .error-msg { color: var(--danger); font-size: 0.8rem; margin-top: 0.5rem; display: none; }
+
+  /* ===== CREATOR DASHBOARD ===== */
+  #creator-screen {
+    background: var(--bg);
+    animation: fadeIn 0.4s ease;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.25rem 2rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .topbar-brand {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .topbar-right { display: flex; align-items: center; gap: 1rem; }
+  .user-pill {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    padding: 0.4rem 1rem;
+    font-size: 0.85rem;
+  }
+  .avatar {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.7rem; font-weight: 700; color: white;
+  }
+  .creator-body {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    min-height: calc(100vh - 65px);
+  }
+  .sidebar {
+    border-right: 1px solid var(--border);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .sidebar-title {
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 0 0.5rem;
+    margin-bottom: 0.5rem;
+    margin-top: 1rem;
+  }
+  .sidebar-title:first-child { margin-top: 0; }
+  .sidebar-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+    width: 100%;
+  }
+  .sidebar-btn:hover { background: var(--surface2); color: var(--text); }
+  .sidebar-btn.active { background: rgba(124,92,252,0.15); color: var(--accent); }
+  .sidebar-icon { width: 18px; text-align: center; }
+  .main-content { padding: 2rem; overflow-y: auto; }
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 2rem;
+  }
+  .page-title { font-family: 'Syne', sans-serif; font-size: 1.8rem; font-weight: 700; }
+  .page-subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 0.25rem; }
+
+  /* ===== POLL CARDS ===== */
+  .polls-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1.5rem;
+  }
+  .poll-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .poll-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .poll-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .poll-card:hover::before { opacity: 1; }
+  .poll-card-header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem; }
+  .poll-title { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 700; }
+  .poll-badge {
+    font-size: 0.7rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 99px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .badge-active { background: rgba(92,248,200,0.15); color: var(--success); }
+  .badge-closed { background: rgba(252,92,125,0.15); color: var(--danger); }
+  .poll-meta { color: var(--muted); font-size: 0.8rem; margin-bottom: 1rem; }
+  .poll-choices { margin-bottom: 1.25rem; }
+  .choice-bar-wrap { margin-bottom: 0.75rem; }
+  .choice-label { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.35rem; }
+  .choice-pct { color: var(--accent); font-weight: 600; }
+  .bar-track { background: var(--bg); border-radius: 99px; height: 6px; }
+  .bar-fill { height: 6px; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.6s ease; }
+  .poll-footer { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+  /* ===== CREATE POLL FORM ===== */
+  .create-poll-form {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem;
+    max-width: 700px;
+  }
+  .choices-list { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1rem; }
+  .choice-input-wrap {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .choice-input-wrap input { flex: 1; }
+  .remove-choice {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    padding: 0.5rem 0.75rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 1rem;
+  }
+  .remove-choice:hover { border-color: var(--danger); color: var(--danger); }
+  .add-choice-btn {
+    background: transparent;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 0.75rem;
+    width: 100%;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+  }
+  .add-choice-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .theme-selector {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+  .theme-option {
+    height: 50px;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .theme-option.selected { border-color: white; }
+  .theme-option::after {
+    content: '✓';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 1.2rem;
+    opacity: 0;
+  }
+  .theme-option.selected::after { opacity: 1; }
+  .t1 { background: linear-gradient(135deg, #7c5cfc, #fc5c7d); }
+  .t2 { background: linear-gradient(135deg, #5cf8c8, #5c9bfc); }
+  .t3 { background: linear-gradient(135deg, #f8c45c, #fc7c5c); }
+  .t4 { background: linear-gradient(135deg, #c45cfc, #5cf8c8); }
+  .t5 { background: linear-gradient(135deg, #1a1a2e, #4a4a6e); }
+  .t6 { background: linear-gradient(135deg, #fc5c5c, #fc5ca0); }
+  .t7 { background: linear-gradient(135deg, #5cfcdf, #5c7dfc); }
+  .t8 { background: linear-gradient(135deg, #f0f0f0, #c0c0c0); }
+
+  /* ===== SHARE LINK ===== */
+  .share-link-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1rem;
+  }
+  .share-link-box span { flex: 1; font-size: 0.85rem; color: var(--muted); word-break: break-all; }
+  .copy-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 0.4rem 0.8rem;
+    font-size: 0.8rem;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ===== VOTER SCREEN ===== */
+  #voter-screen {
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 2rem;
+    animation: fadeIn 0.5s ease;
+  }
+  .voter-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 2.5rem;
+    width: 100%;
+    max-width: 500px;
+    position: relative;
+    overflow: hidden;
+  }
+  .voter-card-theme {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 6px;
+  }
+  .vote-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.6rem;
+    font-weight: 800;
+    margin-bottom: 0.5rem;
+    line-height: 1.2;
+  }
+  .vote-desc { color: var(--muted); font-size: 0.9rem; margin-bottom: 2rem; }
+  .vote-choices { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 2rem; }
+  .vote-choice {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--bg);
+  }
+  .vote-choice:hover { border-color: var(--accent); background: rgba(124,92,252,0.05); }
+  .vote-choice.selected { border-color: var(--accent); background: rgba(124,92,252,0.1); }
+  .vote-choice input[type="radio"] { display: none; }
+  .radio-custom {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    transition: all 0.2s;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .vote-choice.selected .radio-custom {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+  .vote-choice.selected .radio-custom::after {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    background: white;
+  }
+  .vote-choice-label { font-size: 0.95rem; font-weight: 500; }
+
+  /* ===== RESULTS VIEW ===== */
+  .results-header { margin-bottom: 1.5rem; text-align: center; }
+  .total-votes {
+    font-size: 2.5rem;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    color: var(--accent);
+  }
+  .result-bars { margin-bottom: 1.5rem; }
+  .result-bar-item { margin-bottom: 1.25rem; }
+  .result-bar-label { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+  .result-bar-name { font-weight: 500; }
+  .result-bar-count { color: var(--muted); font-size: 0.85rem; }
+  .result-bar-pct { font-weight: 700; color: var(--accent); }
+  .result-track { background: var(--bg); border-radius: 99px; height: 10px; overflow: hidden; }
+  .result-fill {
+    height: 10px;
+    border-radius: 99px;
+    transition: width 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .voters-list { margin-top: 1.5rem; }
+  .voters-list-title { font-size: 0.75rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 0.75rem; }
+  .voter-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.85rem;
+  }
+  .voter-item:last-child { border-bottom: none; }
+  .voter-choice-badge {
+    margin-left: auto;
+    font-size: 0.75rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 99px;
+    background: rgba(124,92,252,0.15);
+    color: var(--accent);
+  }
+
+  /* ===== EMPTY STATE ===== */
+  .empty-state {
+    text-align: center;
+    padding: 4rem 2rem;
+    color: var(--muted);
+  }
+  .empty-icon { font-size: 3rem; margin-bottom: 1rem; }
+  .empty-state h3 { font-family: 'Syne', sans-serif; color: var(--text); margin-bottom: 0.5rem; }
+
+  /* ===== MODAL ===== */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 1rem;
+    animation: fadeIn 0.2s ease;
+  }
+  .modal-overlay.hidden { display: none; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem;
+    width: 100%;
+    max-width: 560px;
+    max-height: 90vh;
+    overflow-y: auto;
+    animation: slideUp 0.3s ease;
+  }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+  .modal-title { font-family: 'Syne', sans-serif; font-size: 1.3rem; font-weight: 700; }
+  .modal-close { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1.3rem; padding: 0.25rem; }
+  .modal-close:hover { color: var(--text); }
+
+  /* ===== TOAST ===== */
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem 1.5rem;
+    font-size: 0.9rem;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    transform: translateY(100px);
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-color: var(--success); }
+  .toast.error { border-color: var(--danger); }
+
+  /* ===== STATS CARDS ===== */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.25rem;
+  }
+  .stat-label { font-size: 0.75rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 0.5rem; }
+  .stat-value { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; }
+  .stat-value.accent { color: var(--accent); }
+  .stat-value.success { color: var(--success); }
+  .stat-value.danger { color: var(--danger); }
+
+  /* ===== VOTED CONFIRMATION ===== */
+  .voted-confirmation { text-align: center; padding: 1rem 0; }
+  .check-circle {
+    width: 70px; height: 70px;
+    border-radius: 50%;
+    background: rgba(92,248,200,0.15);
+    border: 2px solid var(--success);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2rem;
+    margin: 0 auto 1.5rem;
+    animation: pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* ===== ANIMATIONS ===== */
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 768px) {
+    .creator-body { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .topbar { padding: 1rem; }
+  }
+
+  /* ===== SCROLLBAR ===== */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ===== AUTH SCREEN ===== -->
+<div id="auth-screen" class="screen active">
+  <div class="auth-brand">
+    <h1>VoxPoll</h1>
+    <p>Create • Share • Decide</p>
+  </div>
+  <div class="auth-card">
+    <div class="mode-tabs">
+      <button class="mode-tab active" onclick="setMode('creator')">🎨 Creator</button>
+      <button class="mode-tab" onclick="setMode('voter')">🗳️ Voter</button>
+    </div>
+    <div id="auth-forms">
+      <!-- Login Form -->
+      <div id="login-form">
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="login-user" placeholder="Enter username">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="login-pass" placeholder="Enter password">
+          <div class="error-msg" id="login-error">Invalid username or password</div>
+        </div>
+        <button class="btn btn-primary" onclick="handleLogin()">Sign In →</button>
+        <div class="auth-switch">
+          Don't have an account? <a onclick="showRegister()">Create one</a>
+        </div>
+      </div>
+      <!-- Register Form -->
+      <div id="register-form" style="display:none">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" id="reg-name" placeholder="Your name">
+        </div>
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="reg-user" placeholder="Choose a username">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="reg-pass" placeholder="Create a password">
+          <div class="error-msg" id="reg-error">Username already taken</div>
+        </div>
+        <button class="btn btn-primary" onclick="handleRegister()">Create Account →</button>
+        <div class="auth-switch">
+          Already have an account? <a onclick="showLogin()">Sign in</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CREATOR SCREEN ===== -->
+<div id="creator-screen" class="screen">
+  <div class="topbar">
+    <div class="topbar-brand">VoxPoll</div>
+    <div class="topbar-right">
+      <div class="user-pill">
+        <div class="avatar" id="creator-avatar">?</div>
+        <span id="creator-username">Creator</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="logout()">Logout</button>
+    </div>
+  </div>
+  <div class="creator-body">
+    <div class="sidebar">
+      <span class="sidebar-title">Menu</span>
+      <button class="sidebar-btn active" onclick="showCreatorView('dashboard')">
+        <span class="sidebar-icon">📊</span> Dashboard
+      </button>
+      <button class="sidebar-btn" onclick="showCreatorView('create')">
+        <span class="sidebar-icon">✏️</span> Create Poll
+      </button>
+      <button class="sidebar-btn" onclick="showCreatorView('mypolls')">
+        <span class="sidebar-icon">📋</span> My Polls
+      </button>
+    </div>
+    <div class="main-content" id="creator-main"></div>
+  </div>
+</div>
+
+<!-- ===== VOTER SCREEN ===== -->
+<div id="voter-screen" class="screen">
+  <div id="voter-content"></div>
+</div>
+
+<!-- ===== MODAL ===== -->
+<div class="modal-overlay hidden" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">Poll Details</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<!-- ===== TOAST ===== -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== DATA STORE (in-memory) =====
+const DB = {
+  users: [
+    { id: 'u1', username: 'admin', password: 'admin123', name: 'Admin Creator', role: 'creator' },
+    { id: 'u2', username: 'voter1', password: 'pass123', name: 'Alex Johnson', role: 'voter' },
+    { id: 'u3', username: 'voter2', password: 'pass123', name: 'Sam Rivera', role: 'voter' },
+  ],
+  polls: [
+    {
+      id: 'p1',
+      creatorId: 'u1',
+      title: 'Best Programming Language 2025',
+      description: 'Vote for your favorite programming language!',
+      choices: ['Python', 'JavaScript', 'Rust', 'Go'],
+      theme: 't1',
+      status: 'active',
+      votes: [
+        { userId: 'u2', choice: 'Python', name: 'Alex Johnson', time: Date.now() - 3600000 },
+        { userId: 'u3', choice: 'JavaScript', name: 'Sam Rivera', time: Date.now() - 1800000 },
+      ],
+      createdAt: Date.now() - 86400000
+    }
+  ],
+  nextId: 10
+};
+
+let currentUser = null;
+let currentMode = 'creator';
+let currentCreatorView = 'dashboard';
+let selectedPollForVote = null;
+
+// ===== HELPERS =====
+function genId() { return 'id_' + (++DB.nextId) + '_' + Date.now(); }
+
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.className = 'toast ' + type;
+  t.innerHTML = (type === 'success' ? '✅' : '❌') + ' ' + msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-tab').forEach((t,i) => {
+    t.classList.toggle('active', (i===0 && mode==='creator') || (i===1 && mode==='voter'));
+  });
+}
+
+function showLogin() {
+  document.getElementById('login-form').style.display = 'block';
+  document.getElementById('register-form').style.display = 'none';
+}
+function showRegister() {
+  document.getElementById('login-form').style.display = 'none';
+  document.getElementById('register-form').style.display = 'block';
+}
+
+function handleLogin() {
+  const username = document.getElementById('login-user').value.trim();
+  const password = document.getElementById('login-pass').value;
+  const user = DB.users.find(u => u.username === username && u.password === password);
+  const errEl = document.getElementById('login-error');
+
+  if (!user) { errEl.style.display = 'block'; return; }
+  errEl.style.display = 'none';
+
+  if (currentMode === 'creator' && user.role === 'voter') {
+    errEl.textContent = 'This account is a voter account. Please use Voter mode.';
+    errEl.style.display = 'block'; return;
+  }
+  if (currentMode === 'voter' && user.role === 'creator') {
+    errEl.textContent = 'Creator accounts cannot vote. Use Voter mode with a voter account.';
+    errEl.style.display = 'block'; return;
+  }
+
+  currentUser = user;
+  if (user.role === 'creator') loadCreatorDashboard();
+  else loadVoterDashboard();
+}
+
+function handleRegister() {
+  const name = document.getElementById('reg-name').value.trim();
+  const username = document.getElementById('reg-user').value.trim();
+  const password = document.getElementById('reg-pass').value;
+  const errEl = document.getElementById('reg-error');
+
+  if (!name || !username || !password) {
+    errEl.textContent = 'Please fill all fields.'; errEl.style.display = 'block'; return;
+  }
+  if (DB.users.find(u => u.username === username)) {
+    errEl.textContent = 'Username already taken.'; errEl.style.display = 'block'; return;
+  }
+
+  const newUser = { id: genId(), username, password, name, role: currentMode };
+  DB.users.push(newUser);
+  currentUser = newUser;
+  errEl.style.display = 'none';
+  showToast('Account created successfully!');
+  
+  if (currentMode === 'creator') loadCreatorDashboard();
+  else loadVoterDashboard();
+}
+
+function logout() {
+  currentUser = null;
+  selectedPollForVote = null;
+  showScreen('auth-screen');
+  showLogin();
+  document.getElementById('login-user').value = '';
+  document.getElementById('login-pass').value = '';
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ===== CREATOR =====
+function loadCreatorDashboard() {
+  document.getElementById('creator-avatar').textContent = currentUser.name.charAt(0).toUpperCase();
+  document.getElementById('creator-username').textContent = currentUser.name;
+  showScreen('creator-screen');
+  showCreatorView('dashboard');
+}
+
+function showCreatorView(view) {
+  currentCreatorView = view;
+  document.querySelectorAll('.sidebar-btn').forEach((b, i) => {
+    b.classList.toggle('active', ['dashboard','create','mypolls'][i] === view);
+  });
+  const main = document.getElementById('creator-main');
+  if (view === 'dashboard') renderDashboard(main);
+  else if (view === 'create') renderCreateForm(main);
+  else if (view === 'mypolls') renderMyPolls(main);
+}
+
+function getMyPolls() {
+  return DB.polls.filter(p => p.creatorId === currentUser.id);
+}
+
+function getTotalVotes(poll) { return poll.votes.length; }
+
+function renderDashboard(container) {
+  const myPolls = getMyPolls();
+  const totalVotes = myPolls.reduce((s, p) => s + p.votes.length, 0);
+  const activePolls = myPolls.filter(p => p.status === 'active').length;
+
+  container.innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">Dashboard</div>
+        <div class="page-subtitle">Welcome back, ${currentUser.name}!</div>
+      </div>
+      <button class="btn btn-primary" style="width:auto" onclick="showCreatorView('create')">+ Create Poll</button>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-label">Total Polls</div><div class="stat-value accent">${myPolls.length}</div></div>
+      <div class="stat-card"><div class="stat-label">Active Polls</div><div class="stat-value success">${activePolls}</div></div>
+      <div class="stat-card"><div class="stat-label">Total Votes</div><div class="stat-value">${totalVotes}</div></div>
+    </div>
+    ${myPolls.length === 0 ? `
+      <div class="empty-state">
+        <div class="empty-icon">📊</div>
+        <h3>No polls yet</h3>
+        <p>Create your first poll to get started</p>
+      </div>
+    ` : `
+      <div class="page-header"><div class="page-title" style="font-size:1.2rem">Recent Polls</div></div>
+      <div class="polls-grid">${myPolls.map(p => renderPollCard(p)).join('')}</div>
+    `}
+  `;
+}
+
+function renderMyPolls(container) {
+  const myPolls = getMyPolls();
+  container.innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">My Polls</div>
+        <div class="page-subtitle">${myPolls.length} poll(s) created</div>
+      </div>
+      <button class="btn btn-primary" style="width:auto" onclick="showCreatorView('create')">+ New Poll</button>
+    </div>
+    ${myPolls.length === 0 ? `
+      <div class="empty-state">
+        <div class="empty-icon">📋</div>
+        <h3>No polls yet</h3>
+        <p>Create your first poll to get started</p>
+      </div>
+    ` : `<div class="polls-grid">${myPolls.map(p => renderPollCard(p)).join('')}</div>`}
+  `;
+}
+
+function renderPollCard(poll) {
+  const total = getTotalVotes(poll);
+  const choiceCounts = {};
+  poll.choices.forEach(c => choiceCounts[c] = 0);
+  poll.votes.forEach(v => choiceCounts[v.choice] = (choiceCounts[v.choice]||0)+1);
+
+  const barsHtml = poll.choices.map(c => {
+    const pct = total > 0 ? Math.round((choiceCounts[c]/total)*100) : 0;
+    return `
+      <div class="choice-bar-wrap">
+        <div class="choice-label"><span>${c}</span><span class="choice-pct">${pct}%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  }).join('');
+
+  const shareLink = `${window.location.href.split('?')[0]}?vote=${poll.id}`;
+
+  return `
+    <div class="poll-card">
+      <div class="poll-card-header">
+        <div class="poll-title">${poll.title}</div>
+        <span class="poll-badge ${poll.status === 'active' ? 'badge-active' : 'badge-closed'}">${poll.status}</span>
+      </div>
+      <div class="poll-meta">🗳️ ${total} vote${total !== 1 ? 's' : ''} · ${poll.choices.length} choices</div>
+      <div class="poll-choices">${barsHtml}</div>
+      <div class="poll-footer">
+        <button class="btn btn-ghost btn-sm" onclick="viewPollDetails('${poll.id}')">📊 Details</button>
+        <button class="btn btn-ghost btn-sm" onclick="copyLink('${poll.id}')">🔗 Share</button>
+        <button class="btn btn-sm ${poll.status==='active'?'btn-danger':'btn-ghost'}" onclick="togglePollStatus('${poll.id}')">
+          ${poll.status === 'active' ? '⏹ Close' : '▶ Reopen'}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function viewPollDetails(pollId) {
+  const poll = DB.polls.find(p => p.id === pollId);
+  if (!poll) return;
+  const total = getTotalVotes(poll);
+  const choiceCounts = {};
+  poll.choices.forEach(c => choiceCounts[c] = 0);
+  poll.votes.forEach(v => choiceCounts[v.choice] = (choiceCounts[v.choice]||0)+1);
+
+  const themeClass = poll.theme || 't1';
+  const themeGradients = { t1:'#7c5cfc,#fc5c7d', t2:'#5cf8c8,#5c9bfc', t3:'#f8c45c,#fc7c5c', t4:'#c45cfc,#5cf8c8', t5:'#1a1a2e,#4a4a6e', t6:'#fc5c5c,#fc5ca0', t7:'#5cfcdf,#5c7dfc', t8:'#f0f0f0,#c0c0c0' };
+  const grad = themeGradients[themeClass] || themeGradients['t1'];
+
+  const barsHtml = poll.choices.map((c, i) => {
+    const count = choiceCounts[c] || 0;
+    const pct = total > 0 ? Math.round((count/total)*100) : 0;
+    const colors = ['#7c5cfc','#fc5c7d','#5cf8c8','#f8c45c','#c45cfc','#5c9bfc'];
+    return `
+      <div class="result-bar-item">
+        <div class="result-bar-label">
+          <span class="result-bar-name">${c}</span>
+          <span>${count} vote${count!==1?'s':''} <span class="result-bar-pct">${pct}%</span></span>
+        </div>
+        <div class="result-track"><div class="result-fill" style="width:${pct}%;background:linear-gradient(90deg,${grad})"></div></div>
+      </div>
+    `;
+  }).join('');
+
+  const votersHtml = poll.votes.length === 0 ? '<div style="color:var(--muted);font-size:0.85rem;text-align:center;padding:1rem">No votes yet</div>' :
+    poll.votes.map(v => `
+      <div class="voter-item">
+        <div class="avatar" style="width:24px;height:24px;font-size:0.65rem">${v.name.charAt(0)}</div>
+        <span>${v.name}</span>
+        <span class="voter-choice-badge">${v.choice}</span>
+      </div>
+    `).join('');
+
+  const shareLink = `${window.location.href.split('?')[0]}?vote=${poll.id}`;
+
+  document.getElementById('modal-title').textContent = poll.title;
+  document.getElementById('modal-body').innerHTML = `
+    <div class="results-header">
+      <div class="total-votes">${total}</div>
+      <div style="color:var(--muted);font-size:0.85rem">total votes</div>
+    </div>
+    <div class="result-bars">${barsHtml}</div>
+    <div class="share-link-box">
+      <span>${shareLink}</span>
+      <button class="copy-btn" onclick="copyToClip('${shareLink}')">Copy</button>
+    </div>
+    <div class="voters-list">
+      <div class="voters-list-title">Voters (${poll.votes.length})</div>
+      ${votersHtml}
+    </div>
+  `;
+  document.getElementById('modal-overlay').classList.remove('hidden');
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.add('hidden');
+}
+
+function togglePollStatus(pollId) {
+  const poll = DB.polls.find(p => p.id === pollId);
+  if (!poll) return;
+  poll.status = poll.status === 'active' ? 'closed' : 'active';
+  showCreatorView(currentCreatorView);
+  showToast(`Poll ${poll.status === 'active' ? 'reopened' : 'closed'} successfully!`);
+}
+
+function copyLink(pollId) {
+  const link = `${window.location.href.split('?')[0]}?vote=${pollId}`;
+  copyToClip(link);
+}
+
+function copyToClip(text) {
+  navigator.clipboard.writeText(text).then(() => showToast('Link copied to clipboard!')).catch(() => {
+    const el = document.createElement('textarea');
+    el.value = text; document.body.appendChild(el); el.select();
+    document.execCommand('copy'); document.body.removeChild(el);
+    showToast('Link copied!');
+  });
+}
+
+// ===== CREATE POLL =====
+let pollChoices = ['', ''];
+let selectedTheme = 't1';
+
+function renderCreateForm(container) {
+  pollChoices = ['', ''];
+  selectedTheme = 't1';
+
+  const themes = ['t1','t2','t3','t4','t5','t6','t7','t8'];
+  const themeHtml = themes.map(t => `<div class="theme-option ${t} ${t===selectedTheme?'selected':''}" onclick="selectTheme('${t}')"></div>`).join('');
+  const choicesHtml = pollChoices.map((c,i) => `
+    <div class="choice-input-wrap" id="choice-wrap-${i}">
+      <input type="text" placeholder="Choice ${i+1}" value="${c}" oninput="pollChoices[${i}]=this.value">
+      ${i >= 2 ? `<button class="remove-choice" onclick="removeChoice(${i})">✕</button>` : ''}
+    </div>
+  `).join('');
+
+  container.innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">Create New Poll</div>
+        <div class="page-subtitle">Design your voting experience</div>
+      </div>
+    </div>
+    <div class="create-poll-form">
+      <div class="form-group">
+        <label>Poll Title *</label>
+        <input type="text" id="poll-title" placeholder="What should people vote on?">
+      </div>
+      <div class="form-group">
+        <label>Description (optional)</label>
+        <textarea id="poll-desc" rows="2" placeholder="Add more context..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Choices *</label>
+        <div class="choices-list" id="choices-list">${choicesHtml}</div>
+        <button class="add-choice-btn" onclick="addChoice()">+ Add Choice</button>
+      </div>
+      <div class="form-group">
+        <label>Theme</label>
+        <div class="theme-selector" id="theme-selector">${themeHtml}</div>
+      </div>
+      <div style="display:flex;gap:1rem;margin-top:1.5rem">
+        <button class="btn btn-ghost" onclick="showCreatorView('dashboard')" style="flex:1">Cancel</button>
+        <button class="btn btn-primary" onclick="createPoll()" style="flex:2">Create & Share Poll →</button>
+      </div>
+    </div>
+  `;
+}
+
+function addChoice() {
+  pollChoices.push('');
+  const i = pollChoices.length - 1;
+  const wrap = document.createElement('div');
+  wrap.className = 'choice-input-wrap';
+  wrap.id = `choice-wrap-${i}`;
+  wrap.innerHTML = `
+    <input type="text" placeholder="Choice ${i+1}" oninput="pollChoices[${i}]=this.value">
+    <button class="remove-choice" onclick="removeChoice(${i})">✕</button>
+  `;
+  document.getElementById('choices-list').appendChild(wrap);
+}
+
+function removeChoice(i) {
+  if (pollChoices.length <= 2) { showToast('Need at least 2 choices!', 'error'); return; }
+  pollChoices.splice(i, 1);
+  renderCreateForm(document.getElementById('creator-main'));
+}
+
+function selectTheme(theme) {
+  selectedTheme = theme;
+  document.querySelectorAll('.theme-option').forEach(el => el.classList.remove('selected'));
+  document.querySelectorAll(`.theme-option.${theme}`).forEach(el => el.classList.add('selected'));
+}
+
+function createPoll() {
+  const title = document.getElementById('poll-title').value.trim();
+  const desc = document.getElementById('poll-desc').value.trim();
+  
+  // Re-read choices from inputs
+  const inputs = document.querySelectorAll('#choices-list input');
+  const choices = Array.from(inputs).map(i => i.value.trim()).filter(c => c);
+
+  if (!title) { showToast('Please enter a poll title!', 'error'); return; }
+  if (choices.length < 2) { showToast('Please add at least 2 choices!', 'error'); return; }
+
+  const poll = {
+    id: genId(),
+    creatorId: currentUser.id,
+    title,
+    description: desc,
+    choices,
+    theme: selectedTheme,
+    status: 'active',
+    votes: [],
+    createdAt: Date.now()
+  };
+  DB.polls.unshift(poll);
+
+  const shareLink = `${window.location.href.split('?')[0]}?vote=${poll.id}`;
+  
+  document.getElementById('modal-title').textContent = '🎉 Poll Created!';
+  document.getElementById('modal-body').innerHTML = `
+    <div style="text-align:center;margin-bottom:1.5rem">
+      <div class="check-circle">✓</div>
+      <h3 style="font-family:Syne,sans-serif;font-size:1.2rem;margin-bottom:0.5rem">"${title}"</h3>
+      <p style="color:var(--muted);font-size:0.9rem">Your poll is live! Share this link with voters.</p>
+    </div>
+    <div class="share-link-box">
+      <span>${shareLink}</span>
+      <button class="copy-btn" onclick="copyToClip('${shareLink}')">Copy</button>
+    </div>
+    <div style="margin-top:1.5rem;display:flex;gap:0.75rem">
+      <button class="btn btn-ghost" onclick="closeModal();showCreatorView('mypolls')" style="flex:1">View My Polls</button>
+      <button class="btn btn-primary" onclick="closeModal();showCreatorView('create')" style="flex:1">Create Another</button>
+    </div>
+  `;
+  document.getElementById('modal-overlay').classList.remove('hidden');
+  showToast('Poll created successfully!');
+}
+
+// ===== VOTER =====
+function loadVoterDashboard() {
+  showScreen('voter-screen');
+  // Check if there's a poll to vote on from URL
+  const urlParams = new URLSearchParams(window.location.search);
+  const pollId = urlParams.get('vote') || selectedPollForVote;
+  if (pollId) renderVotePage(pollId);
+  else renderVoterHome();
+}
+
+function renderVoterHome() {
+  const activePolls = DB.polls.filter(p => p.status === 'active');
+  const myVotes = DB.polls.filter(p => p.votes.some(v => v.userId === currentUser.id));
+
+  document.getElementById('voter-content').innerHTML = `
+    <div style="max-width:700px;margin:0 auto;padding:2rem">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2rem">
+        <div>
+          <div style="font-family:Syne,sans-serif;font-size:2rem;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">VoxPoll</div>
+          <div style="color:var(--muted);font-size:0.85rem">Voter Dashboard · ${currentUser.name}</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="logout()">Logout</button>
+      </div>
+      <div class="stats-row" style="grid-template-columns:1fr 1fr">
+        <div class="stat-card"><div class="stat-label">Available Polls</div><div class="stat-value accent">${activePolls.length}</div></div>
+        <div class="stat-card"><div class="stat-label">I've Voted On</div><div class="stat-value success">${myVotes.length}</div></div>
+      </div>
+      <div style="margin-bottom:1.5rem">
+        <div style="font-family:Syne,sans-serif;font-size:1.1rem;font-weight:700;margin-bottom:1rem">Available Polls</div>
+        ${activePolls.length === 0 ? `
+          <div class="empty-state">
+            <div class="empty-icon">🗳️</div>
+            <h3>No active polls</h3>
+            <p>Wait for a creator to share a poll link with you</p>
+          </div>
+        ` : activePolls.map(p => {
+          const hasVoted = p.votes.some(v => v.userId === currentUser.id);
+          return `
+            <div class="poll-card" style="margin-bottom:1rem">
+              <div class="poll-card-header">
+                <div class="poll-title">${p.title}</div>
+                ${hasVoted ? '<span class="poll-badge badge-active">✓ Voted</span>' : '<span class="poll-badge" style="background:rgba(248,196,92,0.15);color:#f8c45c">Pending</span>'}
+              </div>
+              <div class="poll-meta">${p.choices.length} choices · ${p.votes.length} votes so far</div>
+              <div style="display:flex;gap:0.5rem">
+                ${hasVoted ? `<button class="btn btn-ghost btn-sm" onclick="renderVotePage('${p.id}')">View Results</button>` : `<button class="btn btn-primary btn-sm" onclick="renderVotePage('${p.id}')">Vote Now →</button>`}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1.25rem">
+        <div style="font-size:0.8rem;color:var(--muted);margin-bottom:0.5rem">Have a poll link?</div>
+        <div style="display:flex;gap:0.5rem">
+          <input type="text" id="poll-link-input" placeholder="Paste poll link or ID..." style="flex:1">
+          <button class="btn btn-ghost" style="width:auto" onclick="goToPollLink()">Go →</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function goToPollLink() {
+  const val = document.getElementById('poll-link-input').value.trim();
+  let pollId = val;
+  if (val.includes('?vote=')) pollId = val.split('?vote=')[1];
+  if (!pollId) { showToast('Please enter a poll link or ID', 'error'); return; }
+  renderVotePage(pollId);
+}
+
+function renderVotePage(pollId) {
+  const poll = DB.polls.find(p => p.id === pollId);
+  if (!poll) {
+    document.getElementById('voter-content').innerHTML = `
+      <div style="max-width:500px;margin:2rem auto;padding:2rem">
+        <div class="empty-state">
+          <div class="empty-icon">❌</div>
+          <h3>Poll not found</h3>
+          <p>This poll may have been deleted or the link is invalid</p>
+        </div>
+        <button class="btn btn-primary" onclick="renderVoterHome()">← Back to Home</button>
+      </div>
+    `;
+    return;
+  }
+
+  const hasVoted = poll.votes.some(v => v.userId === currentUser.id);
+  const total = poll.votes.length;
+  const choiceCounts = {};
+  poll.choices.forEach(c => choiceCounts[c] = 0);
+  poll.votes.forEach(v => choiceCounts[v.choice] = (choiceCounts[v.choice]||0)+1);
+
+  const themeGradients = { t1:'#7c5cfc,#fc5c7d', t2:'#5cf8c8,#5c9bfc', t3:'#f8c45c,#fc7c5c', t4:'#c45cfc,#5cf8c8', t5:'#4a4a6e,#1a1a2e', t6:'#fc5c5c,#fc5ca0', t7:'#5cfcdf,#5c7dfc', t8:'#c0c0c0,#f0f0f0' };
+  const grad = themeGradients[poll.theme] || themeGradients['t1'];
+
+  let bodyHtml = '';
+
+  if (hasVoted || poll.status === 'closed') {
+    const myVote = poll.votes.find(v => v.userId === currentUser.id);
+    const barsHtml = poll.choices.map(c => {
+      const count = choiceCounts[c] || 0;
+      const pct = total > 0 ? Math.round((count/total)*100) : 0;
+      const isMyVote = myVote && myVote.choice === c;
+      return `
+        <div class="result-bar-item">
+          <div class="result-bar-label">
+            <span class="result-bar-name">${c} ${isMyVote ? '← <span style="color:var(--success);font-size:0.75rem">Your vote</span>' : ''}</span>
+            <span class="result-bar-pct">${pct}%</span>
+          </div>
+          <div class="result-track"><div class="result-fill" style="width:${pct}%;background:linear-gradient(90deg,${grad})"></div></div>
+        </div>
+      `;
+    }).join('');
+
+    bodyHtml = `
+      ${hasVoted ? `<div class="voted-confirmation">
+        <div class="check-circle">✓</div>
+        <h3 style="font-family:Syne,sans-serif;margin-bottom:0.5rem">You've voted!</h3>
+        <p style="color:var(--muted);font-size:0.9rem">Here are the current results</p>
+      </div>` : `<div style="text-align:center;margin-bottom:1.5rem;color:var(--muted)">This poll is closed</div>`}
+      <div class="results-header">
+        <div class="total-votes">${total}</div>
+        <div style="color:var(--muted);font-size:0.85rem">total votes</div>
+      </div>
+      <div class="result-bars">${barsHtml}</div>
+      <button class="btn btn-ghost" style="width:100%;margin-top:1rem" onclick="renderVoterHome()">← Back to Home</button>
+    `;
+  } else {
+    const choicesHtml = poll.choices.map(c => `
+      <div class="vote-choice" onclick="selectVoteChoice(this, '${c}')">
+        <div class="radio-custom"></div>
+        <label class="vote-choice-label">${c}</label>
+      </div>
+    `).join('');
+
+    bodyHtml = `
+      <div class="vote-choices" id="vote-choices">${choicesHtml}</div>
+      <button class="btn btn-primary" onclick="submitVote('${poll.id}')">Submit Vote →</button>
+      <button class="btn btn-ghost" style="width:100%;margin-top:0.5rem" onclick="renderVoterHome()">← Back</button>
+    `;
+  }
+
+  document.getElementById('voter-content').innerHTML = `
+    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem;background:radial-gradient(ellipse 60% 50% at 50% 0%,rgba(${hexToRgb(grad.split(',')[0].replace('#',''))},0.1) 0%,transparent 70%)">
+      <div class="voter-card" style="box-shadow:0 0 60px rgba(0,0,0,0.4)">
+        <div class="voter-card-theme" style="background:linear-gradient(90deg,${grad})"></div>
+        <div style="margin-bottom:0.5rem;display:flex;justify-content:space-between;align-items:center">
+          <span class="poll-badge ${poll.status==='active'?'badge-active':'badge-closed'}">${poll.status}</span>
+          <span style="font-size:0.75rem;color:var(--muted)">${total} votes</span>
+        </div>
+        <div class="vote-title">${poll.title}</div>
+        ${poll.description ? `<div class="vote-desc">${poll.description}</div>` : ''}
+        ${bodyHtml}
+      </div>
+    </div>
+  `;
+}
+
+function hexToRgb(hex) {
+  const r = parseInt(hex.substring(0,2),16);
+  const g = parseInt(hex.substring(2,4),16);
+  const b = parseInt(hex.substring(4,6),16);
+  return `${r},${g},${b}`;
+}
+
+let selectedChoice = null;
+
+function selectVoteChoice(el, choice) {
+  document.querySelectorAll('.vote-choice').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedChoice = choice;
+}
+
+function submitVote(pollId) {
+  if (!selectedChoice) { showToast('Please select a choice!', 'error'); return; }
+  const poll = DB.polls.find(p => p.id === pollId);
+  if (!poll) return;
+  if (poll.votes.some(v => v.userId === currentUser.id)) {
+    showToast('You have already voted!', 'error'); return;
+  }
+  poll.votes.push({ userId: currentUser.id, choice: selectedChoice, name: currentUser.name, time: Date.now() });
+  selectedChoice = null;
+  showToast('Vote submitted!');
+  renderVotePage(pollId);
+}
+
+// ===== URL HANDLING =====
+window.addEventListener('load', () => {
+  const urlParams = new URLSearchParams(window.location.search);
+  const pollId = urlParams.get('vote');
+  if (pollId) selectedPollForVote = pollId;
+});
+
+document.getElementById('modal-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+</script>
+</body>
+</html>
